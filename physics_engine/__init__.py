@@ -1,0 +1,33 @@
+from .aquifer_physics import (
+    DOMAIN_LENGTH_M,
+    DOMAIN_DEPTH_M,
+    NX,
+    NZ,
+    WELL_X,
+    WELL_Z,
+    MAR_X,
+    MAR_Z,
+    BIS_ACCEPTABLE_TDS,
+    BIS_PERMISSIBLE_TDS,
+    PRESETS,
+    simulate_aquifer,
+    simulate_batch,
+    compute_kpis,
+)
+
+__all__ = [
+    "DOMAIN_LENGTH_M",
+    "DOMAIN_DEPTH_M",
+    "NX",
+    "NZ",
+    "WELL_X",
+    "WELL_Z",
+    "MAR_X",
+    "MAR_Z",
+    "BIS_ACCEPTABLE_TDS",
+    "BIS_PERMISSIBLE_TDS",
+    "PRESETS",
+    "simulate_aquifer",
+    "simulate_batch",
+    "compute_kpis",
+]

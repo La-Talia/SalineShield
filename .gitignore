@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Runtime SQLite database
+backend/salineshield.db
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+.vite/
+
+# Environment & OS
+.env
+.DS_Store
+Thumbs.db

@@ -1,0 +1,9 @@
+{
+  "name": "SalineShield Coastal Aquifer Twin",
+  "short_name": "SalineShield",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#06b6d4",
+  "description": "Physics-Informed ML & Wellfield Remediation for Coastal Saltwater Intrusion"
+}
