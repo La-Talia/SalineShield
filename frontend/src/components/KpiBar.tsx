@@ -13,6 +13,9 @@ export default function KpiBar({ kpis }: KpiBarProps) {
   const roSaved = kpis ? kpis.ro_energy_saved_kwh_day : 0;
   const co2Saved = kpis ? kpis.co2_avoided_kg_day : 0;
   const pumpingKwh = kpis ? kpis.pumping_kwh_day : 0;
+  const peopleServed = kpis?.people_served_safe ?? Math.round((safeYield * 1000) / 135);
+  const annualInrLakhs = kpis?.annual_ro_cost_saved_inr_lakhs ?? Number(((roSaved * 8.5 * 365) / 100000).toFixed(2));
+  const annualCo2Tonnes = kpis?.annual_co2_avoided_tonnes ?? Number(((co2Saved * 365) / 1000).toFixed(1));
 
   const toeStatusColor =
     xToe < 500
@@ -71,7 +74,7 @@ export default function KpiBar({ kpis }: KpiBarProps) {
         </div>
         <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
           <Activity className="h-3 w-3 text-slate-400" />
-          Pumping + MAR load: {kpis ? `${pumpingKwh.toFixed(0)} kWh/d` : "--"}
+          {kpis ? `~${peopleServed.toLocaleString()} citizens served (135 LPCD) • ${pumpingKwh.toFixed(0)} kWh/d pump` : "--"}
         </p>
       </div>
 
@@ -84,7 +87,7 @@ export default function KpiBar({ kpis }: KpiBarProps) {
           <span>{kpis ? `${roSaved.toLocaleString()} kWh/d` : "--"}</span>
         </div>
         <p className="mt-1 text-xs text-emerald-400/80 tabular-nums">
-          {kpis ? `${co2Saved.toLocaleString()} kg CO₂/day avoided` : "--"} (2.5 kWh/m³ RO)
+          {kpis ? `₹${annualInrLakhs.toFixed(1)}L/yr saved • ${annualCo2Tonnes.toLocaleString()} t CO₂/yr avoided` : "--"}
         </p>
       </div>
     </div>

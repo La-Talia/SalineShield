@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import sys
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,6 +13,8 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from scipy.optimize import minimize_scalar
 
@@ -40,6 +43,7 @@ from physics_engine.aquifer_physics import (  # noqa: E402
     Z_COORDS,
     _compute_regional_profile,
     compute_kpis,
+    simulate_aquifer,
 )
 
 DB_PATH = Path(__file__).resolve().parent / "salineshield.db"
@@ -75,6 +79,58 @@ def init_db() -> None:
             )
             """
         )
+        row_count = conn.execute("SELECT COUNT(*) FROM field_ec_logs").fetchone()[0]
+        if row_count == 0:
+            seed_logs = [
+                (
+                    "2026-12-05T08:15:00+00:00",
+                    "PZ-COAST-01",
+                    380.0,
+                    30.0,
+                    24000.0,
+                    15600.0,
+                    20.0,
+                    26.4,
+                    245.0,
+                    15280.0,
+                    "Baseline coastal sentry check (high tide)",
+                ),
+                (
+                    "2026-12-05T14:40:00+00:00",
+                    "PZ-MID-01",
+                    550.0,
+                    38.0,
+                    18000.0,
+                    11700.0,
+                    20.0,
+                    29.25,
+                    180.0,
+                    11510.8,
+                    "Mid-corridor Hanna HI98192 EC probe",
+                ),
+                (
+                    "2026-12-06T09:20:00+00:00",
+                    "PZ-INLAND-02",
+                    800.0,
+                    45.0,
+                    4200.0,
+                    2730.0,
+                    24.0,
+                    31.8,
+                    198.0,
+                    2690.4,
+                    "Inland toe-monitoring piezometer",
+                ),
+            ]
+            conn.executemany(
+                """
+                INSERT INTO field_ec_logs (
+                    created_at, piezometer_id, x_m, z_m, ec_us_cm, tds_observed_mg_l,
+                    k_prior, k_calibrated, tds_pred_before_mg_l, tds_pred_after_mg_l, notes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                seed_logs,
+            )
         conn.commit()
 
 
@@ -420,3 +476,71 @@ def get_logs(limit: int = 50) -> Dict[str, Any]:
             (max(1, min(limit, 200)),),
         ).fetchall()
     return {"logs": [dict(r) for r in rows]}
+
+
+@app.post("/api/verify-physics")
+def verify_against_physics(req: AquiferParamsRequest) -> Dict[str, Any]:
+    """Compare PINN surrogate predictions directly against the exact vectorized physics solver."""
+    model = _get_surrogate()
+    params_list = [req.K, req.R, req.slr, req.Q1, req.Q2, req.Q3, req.Q4, req.Q_MAR]
+
+    pinn = model.predict_physical(params_list)
+    t0 = time.perf_counter()
+    exact = simulate_aquifer(**req.model_dump())
+    physics_ms = (time.perf_counter() - t0) * 1000.0
+
+    pinn_wells = np.asarray(pinn["well_tds"], dtype=np.float64)
+    exact_wells = np.asarray(exact["well_tds"], dtype=np.float64)
+    well_mae = float(np.mean(np.abs(pinn_wells - exact_wells)))
+    grid_log_rmse = float(
+        np.sqrt(np.mean((pinn["log10_tds_grid"] - exact["log10_tds_grid"]) ** 2))
+    )
+    toe_abs_err = abs(float(pinn["x_toe"]) - float(exact["x_toe"]))
+
+    pinn_status = [
+        "Acceptable" if v <= BIS_ACCEPTABLE_TDS else ("Permissible" if v <= BIS_PERMISSIBLE_TDS else "Breach")
+        for v in pinn_wells
+    ]
+    exact_status = [
+        "Acceptable" if v <= BIS_ACCEPTABLE_TDS else ("Permissible" if v <= BIS_PERMISSIBLE_TDS else "Breach")
+        for v in exact_wells
+    ]
+    bis_agreement = sum(1 for a, b in zip(pinn_status, exact_status) if a == b)
+
+    return {
+        "pinn_latency_ms": pinn["latency_ms"],
+        "physics_latency_ms": round(physics_ms, 3),
+        "pinn_x_toe_m": round(float(pinn["x_toe"]), 1),
+        "physics_x_toe_m": round(float(exact["x_toe"]), 1),
+        "toe_abs_err_m": round(toe_abs_err, 1),
+        "well_tds_mae_mg_l": round(well_mae, 1),
+        "grid_log10_rmse": round(grid_log_rmse, 4),
+        "bis_agreement": f"{bis_agreement}/4",
+        "wells": [
+            {
+                "well_id": f"W{i + 1}",
+                "pinn_tds_mg_l": round(float(pinn_wells[i]), 1),
+                "physics_tds_mg_l": round(float(exact_wells[i]), 1),
+                "pinn_status": pinn_status[i],
+                "physics_status": exact_status[i],
+            }
+            for i in range(4)
+        ],
+    }
+
+
+# Optional standalone production static serving when frontend/dist exists
+_DIST_DIR = ROOT_DIR / "frontend" / "dist"
+if (_DIST_DIR / "index.html").exists():
+    if (_DIST_DIR / "assets").exists():
+        app.mount("/assets", StaticFiles(directory=str(_DIST_DIR / "assets")), name="assets")
+
+    @app.get("/{full_path:path}")
+    def serve_spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+        candidate = _DIST_DIR / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(str(candidate))
+        return FileResponse(str(_DIST_DIR / "index.html"))
+

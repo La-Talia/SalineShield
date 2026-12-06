@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Loader2, Sparkles, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Download, Loader2, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { runOptimization } from "../api";
 import type { AquiferParams, OptimizeResponse, ScheduleDict } from "../types";
@@ -48,6 +48,42 @@ export default function OptimizeModal({
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleDownloadCsv() {
+    if (!result) return;
+    const rows = [
+      ["Well_ID", "Baseline_Q_m3_day", "Baseline_TDS_mg_L", "Baseline_BIS", "Optimized_Q_m3_day", "Optimized_TDS_mg_L", "Optimized_BIS"],
+      ...result.optimized.kpis.wells.map((optW, idx) => {
+        const baseW = result.baseline.kpis.wells[idx];
+        return [
+          optW.well_id,
+          String(baseW.q_m3_day),
+          String(baseW.tds_mg_l),
+          baseW.bis_status,
+          String(optW.q_m3_day),
+          String(optW.tds_mg_l),
+          optW.bis_status,
+        ];
+      }),
+      [
+        "MAR_BARRIER",
+        String(result.baseline.schedule.Q_MAR),
+        "0",
+        "Freshwater",
+        String(result.optimized.schedule.Q_MAR),
+        "0",
+        "Freshwater",
+      ],
+    ];
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `salineshield_remediation_${Math.round(result.demand_m3_day)}m3d.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   if (!open) return null;
@@ -273,7 +309,15 @@ export default function OptimizeModal({
               </table>
             </div>
 
-            <div className="flex justify-end gap-3 pt-2">
+            <div className="flex flex-wrap justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleDownloadCsv}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-4 py-2 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20"
+              >
+                <Download className="h-4 w-4" />
+                Export Operator CSV
+              </button>
               <button
                 type="button"
                 onClick={onClose}

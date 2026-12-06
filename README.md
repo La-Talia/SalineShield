@@ -124,9 +124,10 @@ python start.py
 | `GET` | `/api/health` | Service status and surrogate validation metrics |
 | `GET` | `/api/presets` | Returns *Monsoon Safe*, *Summer Upconing Crisis*, and *2050 SLR Stress* presets |
 | `POST` | `/api/predict` | Runs PINN surrogate for `[K, R, slr, Q1..Q4, Q_MAR]`, returning $40 \times 100$ TDS matrix, BIS contours, and KPIs |
+| `POST` | `/api/verify-physics` | Benchmarks PINN surrogate output directly against the exact vectorized physics solver |
 | `POST` | `/api/optimize` | Runs constrained SLSQP optimization for target `Q_demand`, returning Baseline vs. Optimized schedules |
 | `POST` | `/api/assimilate-ec` | Converts handheld EC ($\mu\text{S/cm}$) to TDS, recalibrates $K$ via MAP optimization, and logs to SQLite |
-| `GET` | `/api/logs` | Returns historical field EC calibration logs from SQLite |
+| `GET` | `/api/logs` | Returns historical field EC calibration logs from SQLite (pre-seeded with 3 coastal piezometers) |
 
 ---
 

@@ -1,6 +1,6 @@
 import { Radio, ShieldCheck, Waves } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { fetchPrediction, fetchPresets } from "./api";
+import { fetchHealth, fetchPrediction, fetchPresets } from "./api";
 import AquiferCrossSection from "./components/AquiferCrossSection";
 import ControlPanel from "./components/ControlPanel";
 import FieldLoggerTab from "./components/FieldLoggerTab";
@@ -9,6 +9,7 @@ import OptimizeModal from "./components/OptimizeModal";
 import type {
   AquiferParams,
   AssimilateECResponse,
+  HealthResponse,
   OptimizeResponse,
   PredictResponse,
   PresetItem,
@@ -38,12 +39,18 @@ export default function App() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [optimizeOpen, setOptimizeOpen] = useState(false);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
+  const [health, setHealth] = useState<HealthResponse | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const skipNextFetchRef = useRef(false);
 
-  // Load presets on initial mount
+  // Load presets and model health metrics on initial mount
   useEffect(() => {
+    fetchHealth()
+      .then((h) => setHealth(h))
+      .catch(() => {
+        // Handled cleanly if backend is offline
+      });
     fetchPresets()
       .then((list) => {
         setPresets(list);
@@ -147,6 +154,11 @@ export default function App() {
                 <span className="hidden rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300 sm:inline-flex">
                   PINN Digital Twin
                 </span>
+                {health && (
+                  <span className="hidden rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-mono text-cyan-300 md:inline-flex">
+                    R² {health.metrics.val_r2_grid_log10.toFixed(3)} • {health.metrics.inference_latency_ms.toFixed(1)} ms
+                  </span>
+                )}
               </div>
               <p className="text-[11px] text-slate-400">
                 Coastal Saltwater Intrusion, Bear-Dagan Upconing &amp; MAR Remediation

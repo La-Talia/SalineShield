@@ -383,6 +383,12 @@ def compute_kpis(
     ro_energy_saved_kwh_day = safe_yield_m3_day * RO_ENERGY_KWH_PER_M3
     co2_avoided_kg_day = ro_energy_saved_kwh_day * GRID_CO2_KG_PER_KWH
 
+    # Human & Economic Impact Metrics (135 LPCD urban water norm, ₹8.50/kWh or $0.12/kWh)
+    people_served_safe = int(round((safe_yield_m3_day * 1000.0) / 135.0))
+    annual_ro_cost_saved_inr_lakhs = round((ro_energy_saved_kwh_day * 8.5 * 365.0) / 100000.0, 2)
+    annual_ro_cost_saved_usd = round(ro_energy_saved_kwh_day * 0.12 * 365.0, 0)
+    annual_co2_avoided_tonnes = round((co2_avoided_kg_day * 365.0) / 1000.0, 1)
+
     return {
         "x_toe_m": round(float(x_toe), 1),
         "compliant_wells": compliant_count,
@@ -393,6 +399,10 @@ def compute_kpis(
         "pumping_kwh_day": round(pumping_kwh_day, 2),
         "ro_energy_saved_kwh_day": round(ro_energy_saved_kwh_day, 2),
         "co2_avoided_kg_day": round(co2_avoided_kg_day, 2),
+        "people_served_safe": people_served_safe,
+        "annual_ro_cost_saved_inr_lakhs": annual_ro_cost_saved_inr_lakhs,
+        "annual_ro_cost_saved_usd": annual_ro_cost_saved_usd,
+        "annual_co2_avoided_tonnes": annual_co2_avoided_tonnes,
         "wells": wells_info,
     }
 

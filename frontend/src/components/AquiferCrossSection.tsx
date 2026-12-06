@@ -1,6 +1,7 @@
-import { AlertTriangle, CheckCircle2, Cpu, ShieldAlert } from "lucide-react";
-import { useMemo } from "react";
-import type { PredictResponse } from "../types";
+import { AlertTriangle, CheckCircle2, Cpu, FlaskConical, Loader2, ShieldAlert, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { verifyPhysics } from "../api";
+import type { PredictResponse, VerifyPhysicsResponse } from "../types";
 import PlotlyChart from "./PlotlyChart";
 
 interface AquiferCrossSectionProps {
@@ -15,6 +16,23 @@ export default function AquiferCrossSection({
   prediction,
   loading,
 }: AquiferCrossSectionProps) {
+  const [verifying, setVerifying] = useState(false);
+  const [parity, setParity] = useState<VerifyPhysicsResponse | null>(null);
+
+  useEffect(() => {
+    setParity(null);
+  }, [prediction?.params]);
+
+  async function handleVerifyPhysics() {
+    if (!prediction) return;
+    setVerifying(true);
+    try {
+      const res = await verifyPhysics(prediction.params);
+      setParity(res);
+    } finally {
+      setVerifying(false);
+    }
+  }
   const plotData = useMemo(() => {
     if (!prediction) return [];
 
@@ -232,7 +250,20 @@ export default function AquiferCrossSection({
             Coastline seawater boundary at x = 0 m • MAR barrier at x = 300 m • Extraction wells W1–W4
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={!prediction || verifying}
+            onClick={() => void handleVerifyPhysics()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20 disabled:opacity-50"
+          >
+            {verifying ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FlaskConical className="h-3.5 w-3.5" />
+            )}
+            Verify vs. Exact Physics
+          </button>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-300 tabular-nums">
             <Cpu className="h-3.5 w-3.5" />
             PINN Surrogate •{" "}
@@ -240,6 +271,31 @@ export default function AquiferCrossSection({
           </span>
         </div>
       </div>
+
+      {parity && (
+        <div className="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-3 text-emerald-200 tabular-nums">
+              <span className="font-semibold text-emerald-300">
+                PINN vs. Exact Solver Parity
+              </span>
+              <span>
+                Toe: {parity.pinn_x_toe_m}m vs {parity.physics_x_toe_m}m (Δ {parity.toe_abs_err_m}m)
+              </span>
+              <span>Grid log₁₀ RMSE: {parity.grid_log10_rmse}</span>
+              <span>BIS Agreement: {parity.bis_agreement}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setParity(null)}
+              className="text-slate-400 hover:text-slate-200"
+              aria-label="Close physics parity panel"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="relative h-[340px] w-full sm:h-[420px]">
         {prediction ? (

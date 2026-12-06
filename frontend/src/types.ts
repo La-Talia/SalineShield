@@ -40,7 +40,40 @@ export interface AquiferKPIs {
   pumping_kwh_day: number;
   ro_energy_saved_kwh_day: number;
   co2_avoided_kg_day: number;
+  people_served_safe?: number;
+  annual_ro_cost_saved_inr_lakhs?: number;
+  annual_ro_cost_saved_usd?: number;
+  annual_co2_avoided_tonnes?: number;
   wells: WellStatus[];
+}
+
+export interface HealthResponse {
+  status: string;
+  model: string;
+  metrics: {
+    val_r2_grid_log10: number;
+    val_r2_wells_log10: number;
+    val_r2_toe: number;
+    inference_latency_ms: number;
+  };
+}
+
+export interface VerifyPhysicsResponse {
+  pinn_latency_ms: number;
+  physics_latency_ms: number;
+  pinn_x_toe_m: number;
+  physics_x_toe_m: number;
+  toe_abs_err_m: number;
+  well_tds_mae_mg_l: number;
+  grid_log10_rmse: number;
+  bis_agreement: string;
+  wells: Array<{
+    well_id: string;
+    pinn_tds_mg_l: number;
+    physics_tds_mg_l: number;
+    pinn_status: string;
+    physics_status: string;
+  }>;
 }
 
 export interface ContourLine {

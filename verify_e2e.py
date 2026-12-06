@@ -58,9 +58,18 @@ def main() -> None:
             assert pred["latency_ms"] < 20.0, f"Latency too high: {pred['latency_ms']} ms"
             assert pred["kpis"]["compliant_wells"] < 4
             assert len(pred["contours"]["bis_acceptable_500"]["x"]) > 0
+            assert "people_served_safe" in pred["kpis"]
             print(
-                f"[E2E 3/5] /api/predict OK | latency={pred['latency_ms']} ms | "
+                f"[E2E 3/6] /api/predict OK | latency={pred['latency_ms']} ms | "
                 f"X_toe={pred['kpis']['x_toe_m']} m | compliant={pred['kpis']['compliant_wells']}/4"
+            )
+
+            # 3b. Verify against exact physics
+            ver = client.post("/api/verify-physics", json=crisis_params).json()
+            assert "bis_agreement" in ver and ver["grid_log10_rmse"] < 0.25
+            print(
+                f"[E2E 4/6] /api/verify-physics OK | toe_err={ver['toe_abs_err_m']} m | "
+                f"grid_log10_rmse={ver['grid_log10_rmse']} | BIS={ver['bis_agreement']}"
             )
 
             # 4. SLSQP Optimize

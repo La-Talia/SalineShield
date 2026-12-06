@@ -3,9 +3,11 @@ import type {
   AssimilateECRequest,
   AssimilateECResponse,
   FieldLogEntry,
+  HealthResponse,
   OptimizeResponse,
   PredictResponse,
   PresetItem,
+  VerifyPhysicsResponse,
 } from "./types";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "";
@@ -63,4 +65,17 @@ export async function assimilateFieldEC(
 export async function fetchFieldLogs(): Promise<FieldLogEntry[]> {
   const data = await requestJson<{ logs: FieldLogEntry[] }>("/api/logs");
   return data.logs;
+}
+
+export async function fetchHealth(): Promise<HealthResponse> {
+  return requestJson<HealthResponse>("/api/health");
+}
+
+export async function verifyPhysics(
+  params: AquiferParams
+): Promise<VerifyPhysicsResponse> {
+  return requestJson<VerifyPhysicsResponse>("/api/verify-physics", {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
 }
